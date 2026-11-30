@@ -1,7 +1,7 @@
 # ¡GATO BABOSO!
 
 ## Historia
-En una casa llena de mascotas, el gato negro **Tinto** se sube a la estufa, abre el paso del gas porque se olvidó cerrarlo antes de salir y deja mareados e intoxicados a los demás animalitos. El jugador encarna al dueño preocupado que debe atravesar los distintos niveles de la casa para llegar hasta Tinto sobre la estufa antes de que se agoten las vidas o el tiempo.
+En una casa llena de mascotas, el gato negro **Tinto** se sube a la estufa, abre el paso del gas porque se le olvidó a mi compañero cerrarlo antes de salir a una cita medica. Por esto Tinto deja mareados e intoxicados a los demás animalitos. El jugador encarna al dueño preocupado que debe atravesar los distintos niveles de la casa para llegar hasta Tinto sobre la estufa antes de que se agoten las vidas o el tiempo.
 
 ## Cómo jugar
 1. Abrir `Proyecto.nlogo` en NetLogo (versión 6.x o superior).
