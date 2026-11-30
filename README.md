@@ -38,19 +38,3 @@ Desafío final con mayor exigencia de movimiento, tiempo y esquive.
 | Salomé Soto Bernal | [Tu número de identificación] | salome.soto@utp.edu.co | salomesoto-stack |
 | Tatiana Olaya Noreña | [Número de identificación de Tatiana] | t.olaya@utp.edu.co | tolaya21 |
 ```[cite: 2, 3, 8, 12]
-
----
-
-### Cómo plantear esa función en NetLogo
-
-Cuando armen el código del juego, pueden modelar esta lógica con variables sencillas por nivel y por tick/segundo:
-
-* **Tiempo transcurrido en el nivel (`tiempo-nivel`):** se reinicia en `0` cada vez que inicia o se reintenta un nivel y avanza según el reloj o los ticks de `go`.
-* **Velocidad progresiva del jugador (`velocidad-jugador`):**
-  * **Inicio (< 40 s):** velocidad normal (por ejemplo `0.5` o `1.0` parches/paso).
-  * **A los 40 s (`tiempo-nivel >= 40`):** primera reducción de velocidad (por ejemplo baja a la mitad).
-  * **20 s después (`tiempo-nivel >= 60`):** segunda reducción, dejándolo prácticamente caminando despacio (por ejemplo un valor mínimo bajo).
-* **Efecto visual morado por gas:** a medida que avanza el tiempo o sube el nivel de intoxicación, se interpola o cambia el color (`set color ...` en tonos violetas/morados) tanto del jugador como de los animalitos.
-* **Estado final al perder:** cuando se acaban las vidas, el tiempo o la intoxicación llega al límite, se cambia la apariencia/forma o color de los agentes a estado derrotado, se detiene el ciclo de juego y se muestra el aviso de **"Moriste"** (en una etiqueta/monitor de la interfaz o en el Command Center / `output-print`).
-
-¿Quieren que dejemos listo el esqueleto del código `.nlogo` con esta mecánica o prefieren ajustar primero algún detalle del `README.md`?
