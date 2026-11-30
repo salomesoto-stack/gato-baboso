@@ -36,5 +36,5 @@ Desafío final con mayor exigencia de movimiento, tiempo y esquive.
 | Nombre | Código | Correo UTP | Usuario GitHub |
 | :--- | :--- | :--- | :--- |
 | Salomé Soto Bernal | [Tu número de identificación] | salome.soto@utp.edu.co | salomesoto-stack |
-| Tatiana Olaya Noreña | [Número de identificación de Tatiana] | t.olaya@utp.edu.co | tolaya21 |
+| Tatiana Olaya Noreña | [1089383822] | t.olaya@utp.edu.co | tolaya21 |
 ```[cite: 2, 3, 8, 12]
