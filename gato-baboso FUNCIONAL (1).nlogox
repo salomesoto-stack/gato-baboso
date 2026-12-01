@@ -1,0 +1,823 @@
+<?xml version="1.0" encoding="utf-8"?>
+<model version="NetLogo 7.0.4" snapToGrid="true">
+  <code><![CDATA[;; ============================================================
+;;  ¡GATO BABOSO!
+;;  Unidad III - Tecnología en Desarrollo de Software (UTP)
+;;
+;;  Volviste de tu cita médica y la casa huele a gas: Tinto, tu gato
+;;  negro, se subió a la estufa y abrió la llave. Llega hasta él
+;;  esquivando a las mascotas mareadas antes de que se acabe el tiempo.
+;;  Controles: W A S D (o los botones de la pantalla).
+;; ============================================================
+
+globals [
+  nivel
+  vidas
+  puntaje
+  tiempo-nivel       ;; segundos que han pasado en el nivel
+  tiempo-limite      ;; segundos que dura cada nivel (90 = 1:30)
+  intoxicacion       ;; de 0 a 100
+  estado-juego
+  ultimo-t           ;; instante del último paso del juego
+  meta-x
+  meta-y
+  inicio-x
+  inicio-y
+  aviso-velocidad
+  nombre-nivel
+  inmune-hasta       ;; instante (timer) hasta el que no te pueden quitar vidas
+  factor-vida        ;; los golpes te vuelven más lento
+  mensaje
+]
+
+;; el orden importa: lo declarado primero se dibuja debajo
+breed [ baldosas baldosa ]
+breed [ muros muro ]
+breed [ estufas estufa ]
+breed [ mascotas mascota ]
+breed [ jugadores jugador ]
+
+patches-own [ muro? ]
+
+jugadores-own [
+  vel-actual
+  muerto?
+]
+
+mascotas-own [
+  tipo-mascota
+  vel-mascota      ;; casillas por segundo
+  recorrido        ;; casillas caminadas en el tramo actual
+  lado             ;; largo del tramo del patrón
+  dir-patron
+  giro             ;; gatos: 90 (cuadrado), perros: 180 (ida y vuelta)
+  muerto?
+]
+
+;; ------------------------------------------------------------
+;;  PREPARACIÓN
+;; ------------------------------------------------------------
+
+to setup
+  clear-all
+  reset-timer
+  clear-output
+  set nivel 1
+  set vidas 3
+  set puntaje 0
+  set factor-vida 1.0
+  set inmune-hasta 0
+  set tiempo-limite 90
+  set estado-juego "Jugando"
+  set aviso-velocidad "Normal"
+  set mensaje "Pulsa Go y haz clic en la interfaz para usar WASD"
+  reset-ticks
+  cargar-nivel nivel ""
+end
+
+;; Arma el nivel n y muestra el mensaje de la historia
+to cargar-nivel [ n prefijo ]
+  clear-turtles
+  set tiempo-nivel 0
+  set intoxicacion 0
+  set estado-juego "Jugando"
+  set aviso-velocidad "Normal"
+  set nombre-nivel obtener-nombre-nivel n
+  set tiempo-limite 90
+
+  set inicio-x min-pxcor + 2
+  set inicio-y min-pycor + 2
+  set meta-x max-pxcor - 2
+  set meta-y max-pycor - 2
+
+  pintar-baldosas n
+  construir-obstaculos-nivel n
+  crear-estufa-tinto
+  crear-duenio
+  crear-mascotas-nivel n
+
+  set mensaje (word "Nivel " n ": " nombre-nivel)
+  output-print (word "Nivel " n ": " nombre-nivel)
+  display
+  user-message (word prefijo historia-nivel n)
+  set ultimo-t timer
+  set inmune-hasta timer + 2
+end
+
+to-report obtener-nombre-nivel [ n ]
+  if n = 1 [ report "Entrada con primer rastro de gas" ]
+  if n = 2 [ report "Pasillo de animalitos mareados" ]
+  if n = 3 [ report "Cruces y gas más denso" ]
+  if n = 4 [ report "Tramo estrecho y mayor presión" ]
+  report "La estufa de Tinto"
+end
+
+to-report historia-nivel [ n ]
+  if n = 1 [
+    report "NIVEL 1: ENTRADA CON PRIMER RASTRO DE GAS\n\nVolviste de tu cita médica y en la entrada ya huele a gas. ¡Tinto, tu gato negro y bien baboso, se subió a la estufa y abrió la llave! Tus mascotas andan mareadas por la casa.\n\nMuévete con W A S D y llega hasta Tinto antes de que se acabe el tiempo (1:30). Si chocas con una mascota pierdes una vida. Tienes 3 vidas.\n\nIMPORTANTE: al cerrar este mensaje pulsa Go. Para usar el teclado haz clic una vez en la zona gris de la interfaz (no en la terminal de abajo)."
+  ]
+  if n = 2 [
+    report "NIVEL 2: PASILLO DE ANIMALITOS MAREADOS\n\nGas cerrado... pero Tinto no aprende: se escurrió por el pasillo y ahora está sobre la estufa de la lavandería. Las mascotas están más asustadas y corren más rápido."
+  ]
+  if n = 3 [
+    report "NIVEL 3: CRUCES Y GAS MÁS DENSO\n\nTinto saltó a la estufa del comedor. Los cruces están llenos de animalitos y el gas es más denso: si te demoras, te sentirás cada vez más mareado."
+  ]
+  if n = 4 [
+    report "NIVEL 4: TRAMO ESTRECHO Y MAYOR PRESIÓN\n\nLos pasillos se vuelven angostos y las mascotas corren como locas. Tinto ya está sobre la estufa de la terraza. ¡No te quedes quieto, el gas pesa!"
+  ]
+  report "NIVEL 5: LA ESTUFA DE TINTO\n\nÚltima estufa: Tinto está sobre la de la cocina grande. Hay más mascotas, más rápidas, y el gas casi no te deja caminar. ¡Cierra la llave de una vez por todas!"
+end
+
+;; ------------------------------------------------------------
+;;  AMBIENTE
+;; ------------------------------------------------------------
+
+;; Piso de baldosas blanquecinas con un toque naranja; con cada nivel se tiñen un poco (el gas)
+to pintar-baldosas [ n ]
+  let tinte (n - 1) * 3
+  ask patches [
+    set muro? false
+    set pcolor [ 226 212 192 ]
+  ]
+  foreach (range -16 16 2) [ ix ->
+    foreach (range -16 16 2) [ iy ->
+      create-baldosas 1 [
+        setxy (ix + 0.5) (iy + 0.5)
+        set shape "baldosa"
+        set size 2
+        set color (list (244 + random 5) (236 + random 5) (224 - tinte + random 6))
+      ]
+    ]
+  ]
+end
+
+to-report color-muro
+  if nivel = 1 [ report (list (150 + random 8) (98 + random 6) (60 + random 6)) ]
+  if nivel = 2 [ report (list (86 + random 6) (128 + random 6) (140 + random 6)) ]
+  if nivel = 3 [ report (list (140 + random 6) (140 + random 6) (150 + random 6)) ]
+  if nivel = 4 [ report (list (176 + random 6) (100 + random 6) (80 + random 6)) ]
+  report (list (92 + random 6) (62 + random 6) (46 + random 6))
+end
+
+;; Se llama desde una casilla: la convierte en pared o mueble
+to hacer-muro
+  if not muro? [
+    set muro? true
+    sprout-muros 1 [
+      set shape "muro"
+      set size 1
+      set color color-muro
+    ]
+  ]
+end
+
+to quitar-muro
+  set muro? false
+  ask muros-here [ die ]
+end
+
+to construir-obstaculos-nivel [ n ]
+  ask patches [
+    if (pxcor = min-pxcor or pxcor = max-pxcor or pycor = min-pycor or pycor = max-pycor) [
+      hacer-muro
+    ]
+  ]
+
+  ;; Nivel 1: laberinto sencillo para orientarse
+  if n = 1 [
+    ask patches [
+      if (pxcor = -4 and pycor < 7) [ hacer-muro ]
+      if (pxcor = 4 and pycor > -7) [ hacer-muro ]
+    ]
+  ]
+
+  ;; Nivel 2: divisiones alternadas con más recorrido
+  if n = 2 [
+    ask patches [
+      if (pxcor = -6 and pycor < 6) [ hacer-muro ]
+      if (pxcor = 0 and pycor > -6) [ hacer-muro ]
+      if (pxcor = 6 and pycor < 5) [ hacer-muro ]
+    ]
+  ]
+
+  ;; Nivel 3: cruces horizontales y verticales
+  if n = 3 [
+    ask patches [
+      if (pycor = -4 and pxcor < 9) [ hacer-muro ]
+      if (pycor = 4 and pxcor > -9) [ hacer-muro ]
+      if (pxcor = 2 and pycor > -1 and pycor < 10) [ hacer-muro ]
+    ]
+  ]
+
+  ;; Nivel 4: pasillos estrechos y desvíos
+  if n = 4 [
+    ask patches [
+      if (pxcor = -7 and pycor < 9) [ hacer-muro ]
+      if (pxcor = -2 and pycor > -9) [ hacer-muro ]
+      if (pxcor = 3 and pycor < 8) [ hacer-muro ]
+      if (pxcor = 8 and pycor > -8) [ hacer-muro ]
+      if (pycor = 0 and pxcor > -7 and pxcor < -4) [ hacer-muro ]
+      if (pycor = -4 and pxcor > 0 and pxcor < 3) [ hacer-muro ]
+      if (pycor = 4 and pxcor > 5 and pxcor < 8) [ hacer-muro ]
+    ]
+  ]
+
+  ;; Nivel 5: laberinto final hacia Tinto sobre la estufa
+  if n = 5 [
+    ask patches [
+      if (pycor = -6 and pxcor < 10) [ hacer-muro ]
+      if (pycor = 0 and pxcor > -10) [ hacer-muro ]
+      if (pycor = 6 and pxcor < 10) [ hacer-muro ]
+      if (pxcor = -3 and pycor > -6 and pycor < -2) [ hacer-muro ]
+      if (pxcor = 5 and pycor > 2 and pycor < 6) [ hacer-muro ]
+      if (pxcor = -8 and pycor > 0 and pycor < 4) [ hacer-muro ]
+    ]
+  ]
+
+  ;; Garantizar que el inicio y la meta (y sus alrededores) queden libres
+  ask patches with [ distancexy inicio-x inicio-y < 1.5 ] [ quitar-muro ]
+  ask patches with [ distancexy meta-x meta-y < 1.5 ] [ quitar-muro ]
+end
+
+;; ------------------------------------------------------------
+;;  PERSONAJES
+;; ------------------------------------------------------------
+
+to crear-estufa-tinto
+  create-estufas 1 [
+    setxy meta-x meta-y
+    set shape "estufa-gato"
+    set size 3
+  ]
+end
+
+to crear-duenio
+  create-jugadores 1 [
+    setxy inicio-x inicio-y
+    set shape "dueno"
+    set size 1.9
+    set color black
+    set vel-actual 0.75
+    set muerto? false
+  ]
+end
+
+;; Gatos: caminan en cuadrados. Perros: van y vienen en línea recta.
+to crear-mascotas-nivel [ n ]
+  let cantidad (1 + n * 2)
+  if n = 4 [ set cantidad (cantidad - 2) ]
+  if n = 5 [ set cantidad (cantidad - 3) ]
+  create-mascotas cantidad [
+    set muerto? false
+    set size 1.5
+    ;; velocidad en casillas por segundo: 1.8, 2.6, 3.4, 4.2 y 5.0
+    set vel-mascota (1.8 + (n - 1) * 0.8)
+    if n = 5 [ set vel-mascota 4.5 ]
+    set recorrido 0
+
+    ifelse (who mod 2 = 0) [
+      ;; gatos: caminan en cuadrados
+      set tipo-mascota "gato"
+      set shape "gato"
+      set giro 90
+      set lado (4 + random 5)
+      set dir-patron one-of [ 0 90 180 270 ]
+      set color one-of [ [ 235 140 50 ] [ 150 150 160 ] [ 245 245 240 ] [ 95 65 45 ] ]
+    ] [
+      ;; perros: van y vienen hacia los lados
+      set tipo-mascota "perro"
+      set shape "perro"
+      set giro 180
+      set lado (6 + random 5)
+      set dir-patron one-of [ 90 270 ]
+      set color one-of [ [ 160 105 55 ] [ 215 175 110 ] [ 110 110 115 ] ]
+    ]
+    set heading dir-patron
+
+    let p-libre one-of patches with [
+      not muro? and
+      distancexy inicio-x inicio-y > 9 and
+      distancexy meta-x meta-y > 5
+    ]
+    ifelse p-libre != nobody [
+      move-to p-libre
+    ] [
+      die
+    ]
+  ]
+end
+
+;; ------------------------------------------------------------
+;;  JUEGO
+;; ------------------------------------------------------------
+
+to go
+  if estado-juego != "Jugando" [ stop ]
+
+  ;; el tiempo se mide en segundos reales: el juego no depende de la velocidad del computador
+  let ahora timer
+  let dt ahora - ultimo-t
+  set ultimo-t ahora
+  if dt > 0.1 [ set dt 0.1 ]
+  if dt < 0 [ set dt 0 ]
+
+  set tiempo-nivel tiempo-nivel + dt
+  set intoxicacion intoxicacion + dt * (0.7 + 0.1 * nivel)
+
+  actualizar-efectos-gas-y-velocidad
+  mover-mascotas dt
+  verificar-colisiones
+  if estado-juego = "Jugando" [ verificar-condiciones-fin ]
+
+  tick
+  wait 0.02
+end
+
+to actualizar-efectos-gas-y-velocidad
+  let vel-tiempo 0.75
+  let etiqueta-tiempo "Normal"
+
+  if tiempo-nivel >= 50 [
+    set vel-tiempo 0.55
+    set etiqueta-tiempo "Mareado por el gas (50s+)"
+  ]
+  if tiempo-nivel >= 70 [
+    set vel-tiempo 0.35
+    set etiqueta-tiempo "Casi caminando (70s+)"
+  ]
+
+  let tono-gas black
+  if intoxicacion >= 35 [ set tono-gas (violet - 2) ]
+  if intoxicacion >= 70 [ set tono-gas (magenta - 2) ]
+
+  ask jugadores with [ not muerto? ] [
+    set vel-actual max (list 0.2 (vel-tiempo * factor-vida))
+    set color tono-gas
+    ;; parpadea mientras está protegido tras un golpe o al empezar
+    ifelse (timer < inmune-hasta and ((floor (timer * 8)) mod 2) = 0) [ hide-turtle ] [ show-turtle ]
+  ]
+
+  ifelse factor-vida < 1.0 [
+    set aviso-velocidad (word etiqueta-tiempo " + golpes")
+  ] [
+    set aviso-velocidad etiqueta-tiempo
+  ]
+
+  ;; con mucho gas las mascotas se ponen moradas
+  if intoxicacion >= 50 [
+    ask mascotas with [ not muerto? ] [ set color (violet + 1) ]
+  ]
+end
+
+;; Cada mascota sigue su patrón: camina "lado" casillas y gira
+to mover-mascotas [ dt ]
+  ask mascotas with [ not muerto? ] [
+    let paso vel-mascota * dt
+    set heading dir-patron
+    let destino patch-ahead (paso + 0.4)
+    ifelse (destino != nobody and not [ muro? ] of destino) [
+      fd paso
+      set recorrido recorrido + paso
+      if recorrido >= lado [ girar-mascota ]
+    ] [
+      girar-mascota
+    ]
+  ]
+end
+
+to girar-mascota
+  set recorrido 0
+  set dir-patron (dir-patron + giro) mod 360
+  set heading dir-patron
+end
+
+;; ------------------------------------------------------------
+;;  CONTROLES
+;; ------------------------------------------------------------
+
+to mover-arriba
+  mover-jugador 0
+end
+
+to mover-abajo
+  mover-jugador 180
+end
+
+to mover-izq
+  mover-jugador 270
+end
+
+to mover-der
+  mover-jugador 90
+end
+
+to mover-jugador [ angulo ]
+  if estado-juego != "Jugando" [ stop ]
+  ask jugadores [
+    if not muerto? [
+      set heading angulo
+      let destino patch-ahead (vel-actual + 0.15)
+      if (destino != nobody and not [ muro? ] of destino) [
+        fd vel-actual
+      ]
+    ]
+  ]
+  verificar-colisiones
+  if estado-juego = "Jugando" [ verificar-condiciones-fin ]
+end
+
+;; ------------------------------------------------------------
+;;  REGLAS
+;; ------------------------------------------------------------
+
+to verificar-colisiones
+  if estado-juego = "Jugando" [
+    let j one-of jugadores
+    if j != nobody [
+      let dj [ distancexy meta-x meta-y ] of j
+      ifelse dj < 1.9 [
+        nivel-superado
+      ] [
+        if timer >= inmune-hasta [
+          if any? mascotas with [ distance j < 1.3 ] [ perder-vida-por-choque ]
+        ]
+      ]
+    ]
+  ]
+end
+
+to nivel-superado
+  let bono round (2 * tiempo-restante)
+  let ganado (100 * nivel) + bono
+  set puntaje puntaje + ganado
+  output-print (word "¡Llegaste a Tinto! +" ganado " puntos")
+  ifelse nivel < 5 [
+    set nivel nivel + 1
+    cargar-nivel nivel (word "¡Llegaste a Tinto y cerraste la llave! Ganaste " ganado " puntos.\n\n")
+  ] [
+    set estado-juego "¡Ganaste!"
+    set mensaje "¡Todos los animalitos están a salvo!"
+    set aviso-velocidad "Sin gas"
+    output-print "¡Ganaste! Llegaste hasta Tinto y cerraste el paso del gas."
+    display
+    user-message (word "¡FELICITACIONES!\n\nCerraste el gas y todas las mascotas están a salvo. Tinto aprendió su lección (casi) y tú también: ¡siempre cierra la llave del gas antes de salir de casa!\n\nPuntaje final: " puntaje)
+  ]
+end
+
+to perder-vida-por-choque
+  set vidas vidas - 1
+  set puntaje max (list 0 (puntaje - 25))
+  set factor-vida max (list 0.55 (factor-vida * 0.85))
+  set inmune-hasta timer + 2.5
+  set mensaje "¡Chocaste con una mascota! -1 vida y -25 puntos"
+  output-print (word "Perdiste una vida por un choque. Vidas restantes: " vidas)
+  ifelse vidas <= 0 [
+    activar-derrota-moriste
+  ] [
+    ask jugadores [ setxy inicio-x inicio-y ]
+  ]
+end
+
+;; Se acabó el tiempo o el gas llegó al 100%: pierdes una vida y el nivel empieza de nuevo
+to perder-vida-por-tiempo [ motivo ]
+  set vidas vidas - 1
+  set puntaje max (list 0 (puntaje - 25))
+  set factor-vida max (list 0.55 (factor-vida * 0.85))
+  output-print (word motivo " Vidas restantes: " vidas)
+  ifelse vidas <= 0 [
+    activar-derrota-moriste
+  ] [
+    cargar-nivel nivel (word motivo " Pierdes una vida y 25 puntos. Te quedan " vidas " vidas.\n\nEl nivel empieza de nuevo.\n\n")
+  ]
+end
+
+to verificar-condiciones-fin
+  if tiempo-restante <= 0 [
+    perder-vida-por-tiempo "¡Se acabó el tiempo!"
+  ]
+  if estado-juego = "Jugando" and intoxicacion >= 100 [
+    perder-vida-por-tiempo "¡El gas te intoxicó!"
+  ]
+end
+
+to activar-derrota-moriste
+  set estado-juego "Moriste"
+  set aviso-velocidad "Sin movimiento"
+  set mensaje "¡Moriste! Fin del juego"
+  ask jugadores [
+    set muerto? true
+    set color (violet - 3)
+    show-turtle
+  ]
+  ask mascotas [
+    set muerto? true
+    set color (violet - 3)
+  ]
+  output-print "Moriste: el gas y los choques superaron el nivel."
+  display
+  user-message (word "¡FIN DEL JUEGO!\n\nTe quedaste sin vidas y el gas ganó esta vez.\n\nPuntaje final: " puntaje "\n\nPulsa setup para intentarlo otra vez.")
+end
+
+;; ------------------------------------------------------------
+;;  MONITORES
+;; ------------------------------------------------------------
+
+to-report tiempo-restante
+  report max (list 0 (tiempo-limite - tiempo-nivel))
+end
+
+to-report tiempo-texto
+  let t max (list 0 (ceiling tiempo-restante))
+  let m floor (t / 60)
+  let s t mod 60
+  report (word m ":" (ifelse-value (s < 10) [ "0" ] [ "" ]) s)
+end
+
+to-report corazones
+  if vidas >= 3 [ report "♥ ♥ ♥" ]
+  if vidas = 2 [ report "♥ ♥" ]
+  if vidas = 1 [ report "♥" ]
+  report "-"
+end]]></code>
+  <widgets>
+    <view x="368" wrappingAllowedX="false" y="10" frameRate="30.0" minPycor="-16" height="495" showTickCounter="true" patchSize="15.0" fontSize="10" wrappingAllowedY="false" width="495" tickCounterLabel="ticks" maxPycor="16" updateMode="0" maxPxcor="16" minPxcor="-16"></view>
+    <button x="35" y="25" height="45" disableUntilTicks="false" forever="false" kind="Observer" width="125" display="setup">setup</button>
+    <button x="175" y="25" height="45" disableUntilTicks="false" forever="true" kind="Observer" width="125" display="Go">go</button>
+    <button x="125" actionKey="W" y="90" height="40" disableUntilTicks="false" forever="false" kind="Observer" width="101" display="↑ W">mover-arriba</button>
+    <button x="15" actionKey="A" y="135" height="40" disableUntilTicks="false" forever="false" kind="Observer" width="101" display="← A">mover-izq</button>
+    <button x="125" actionKey="S" y="135" height="40" disableUntilTicks="false" forever="false" kind="Observer" width="101" display="↓ S">mover-abajo</button>
+    <button x="235" actionKey="D" y="135" height="40" disableUntilTicks="false" forever="false" kind="Observer" width="101" display="→ D">mover-der</button>
+    <monitor x="15" precision="0" y="190" height="60" fontSize="11" width="100" display="Nivel">nivel</monitor>
+    <monitor x="125" precision="0" y="190" height="60" fontSize="11" width="100" display="Vidas">corazones</monitor>
+    <monitor x="235" precision="0" y="190" height="60" fontSize="11" width="100" display="Puntaje">puntaje</monitor>
+    <monitor x="15" precision="0" y="255" height="60" fontSize="11" width="100" display="Tiempo">tiempo-texto</monitor>
+    <monitor x="125" precision="0" y="255" height="60" fontSize="11" width="100" display="Gas (intoxicación %)">intoxicacion</monitor>
+    <monitor x="235" precision="0" y="255" height="60" fontSize="11" width="100" display="Estado">estado-juego</monitor>
+    <monitor x="15" precision="0" y="320" height="60" fontSize="11" width="320" display="Nivel actual">nombre-nivel</monitor>
+    <monitor x="15" precision="0" y="385" height="60" fontSize="11" width="320" display="Velocidad del dueño">aviso-velocidad</monitor>
+    <monitor x="15" precision="0" y="450" height="60" fontSize="11" width="320" display="Mensaje">mensaje</monitor>
+    <output x="368" y="515" height="120" fontSize="12" width="495"></output>
+  </widgets>
+  <info>## ¿DE QUÉ SE TRATA?
+
+¡GATO BABOSO! Volviste de tu cita médica y la casa huele a gas: Tinto, tu gato negro, se subió a la estufa y abrió la llave. Llega hasta él, esquivando a las mascotas mareadas, antes de que se acabe el tiempo.
+
+## CÓMO JUGAR
+
+1. Pulsa **setup** y luego **Go**.
+2. Haz clic una vez en la zona gris de la interfaz (no en la terminal de abajo) para que el teclado funcione. Mueve al dueño con **W A S D** (o con los botones).
+3. Llega hasta Tinto (sobre la estufa) para pasar al siguiente nivel.
+4. Tienes 1:30 por nivel y 3 vidas. Pierdes una vida si chocas con una mascota, si se acaba el tiempo o si la intoxicación llega al 100%. Cada vida perdida resta 25 puntos y te vuelve un poco más lento.
+5. Cuanto más tiempo pasas en el nivel, más gas respiras y más lento caminas.
+
+## NIVELES
+
+1. Entrada con primer rastro de gas
+2. Pasillo de animalitos mareados
+3. Cruces y gas más denso
+4. Tramo estrecho y mayor presión
+5. La estufa de Tinto
+
+En cada nivel cambian las paredes, la cantidad de mascotas y su velocidad. Los gatos caminan en cuadrados y los perros van y vienen en línea recta.
+</info>
+  <turtleShapes>
+    <shape name="default" rotatable="false" editableColorIndex="0">
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="150" y="5"></point>
+        <point x="40" y="250"></point>
+        <point x="150" y="205"></point>
+        <point x="260" y="250"></point>
+      </polygon>
+    </shape>
+    <shape name="baldosa" rotatable="false" editableColorIndex="0">
+      <rectangle endX="300" startY="0" marked="false" color="-691489537" endY="300" startX="0" filled="true"></rectangle>
+      <rectangle endX="290" startY="10" marked="true" color="-1920102913" endY="290" startX="10" filled="true"></rectangle>
+    </shape>
+    <shape name="dueno" rotatable="false" editableColorIndex="0">
+      <polygon color="437656831" filled="true" marked="false">
+        <point x="92" y="38"></point>
+        <point x="208" y="38"></point>
+        <point x="232" y="150"></point>
+        <point x="212" y="200"></point>
+        <point x="88" y="200"></point>
+        <point x="68" y="150"></point>
+      </polygon>
+      <rectangle endX="92" startY="142" marked="true" color="-1920102913" endY="220" startX="58" filled="true"></rectangle>
+      <rectangle endX="242" startY="142" marked="true" color="-1920102913" endY="220" startX="208" filled="true"></rectangle>
+      <rectangle endX="92" startY="220" marked="false" color="-255284993" endY="242" startX="58" filled="true"></rectangle>
+      <rectangle endX="242" startY="220" marked="false" color="-255284993" endY="242" startX="208" filled="true"></rectangle>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="92" y="136"></point>
+        <point x="208" y="136"></point>
+        <point x="218" y="220"></point>
+        <point x="82" y="220"></point>
+      </polygon>
+      <rectangle endX="148" startY="214" marked="false" color="407383807" endY="276" startX="88" filled="true"></rectangle>
+      <rectangle endX="212" startY="214" marked="false" color="407383807" endY="276" startX="152" filled="true"></rectangle>
+      <rectangle endX="148" startY="272" marked="false" color="255" endY="296" startX="82" filled="true"></rectangle>
+      <rectangle endX="218" startY="272" marked="false" color="255" endY="296" startX="152" filled="true"></rectangle>
+      <rectangle endX="168" startY="118" marked="false" color="-255284993" endY="142" startX="132" filled="true"></rectangle>
+      <circle x="98" y="36" marked="false" color="-255284993" diameter="104" filled="true"></circle>
+      <polygon color="437656831" filled="true" marked="false">
+        <point x="98" y="82"></point>
+        <point x="102" y="46"></point>
+        <point x="150" y="26"></point>
+        <point x="198" y="46"></point>
+        <point x="202" y="82"></point>
+        <point x="184" y="56"></point>
+        <point x="150" y="48"></point>
+        <point x="116" y="56"></point>
+      </polygon>
+      <circle x="124" y="82" marked="false" color="255" diameter="14" filled="true"></circle>
+      <circle x="163" y="82" marked="false" color="255" diameter="14" filled="true"></circle>
+      <circle x="128" y="85" marked="false" color="-1" diameter="5" filled="true"></circle>
+      <circle x="167" y="85" marked="false" color="-1" diameter="5" filled="true"></circle>
+      <circle x="110" y="98" marked="false" color="-5197057" diameter="22" filled="true"></circle>
+      <circle x="168" y="98" marked="false" color="-5197057" diameter="22" filled="true"></circle>
+      <line endX="138" startY="70" marked="false" color="255" endY="75" startX="120"></line>
+      <line endX="164" startY="70" marked="false" color="255" endY="75" startX="182"></line>
+      <line endX="162" startY="116" marked="false" color="-1774437121" endY="116" startX="138"></line>
+    </shape>
+    <shape name="estufa-gato" rotatable="false" editableColorIndex="0">
+      <rectangle endX="290" startY="10" marked="false" color="-841951489" endY="290" startX="10" filled="true"></rectangle>
+      <rectangle endX="290" startY="10" marked="false" color="875838207" endY="290" startX="10" filled="false"></rectangle>
+      <circle x="28" y="28" marked="false" color="875838207" diameter="104" filled="true"></circle>
+      <circle x="168" y="28" marked="false" color="875838207" diameter="104" filled="true"></circle>
+      <circle x="28" y="168" marked="false" color="875838207" diameter="104" filled="true"></circle>
+      <circle x="168" y="168" marked="false" color="875838207" diameter="104" filled="true"></circle>
+      <circle x="44" y="44" marked="false" color="-841951489" diameter="72" filled="true"></circle>
+      <circle x="184" y="44" marked="false" color="-841951489" diameter="72" filled="true"></circle>
+      <circle x="44" y="184" marked="false" color="-841951489" diameter="72" filled="true"></circle>
+      <circle x="184" y="184" marked="false" color="-841951489" diameter="72" filled="true"></circle>
+      <circle x="62" y="62" marked="false" color="875838207" diameter="36" filled="true"></circle>
+      <circle x="202" y="62" marked="false" color="875838207" diameter="36" filled="true"></circle>
+      <circle x="62" y="202" marked="false" color="875838207" diameter="36" filled="true"></circle>
+      <circle x="202" y="202" marked="false" color="875838207" diameter="36" filled="true"></circle>
+      <circle x="60" y="262" marked="false" color="875838207" diameter="22" filled="true"></circle>
+      <circle x="110" y="262" marked="false" color="875838207" diameter="22" filled="true"></circle>
+      <circle x="170" y="262" marked="false" color="875838207" diameter="22" filled="true"></circle>
+      <circle x="220" y="262" marked="false" color="875838207" diameter="22" filled="true"></circle>
+      <polygon color="370547455" filled="true" marked="false">
+        <point x="235" y="190"></point>
+        <point x="288" y="212"></point>
+        <point x="292" y="258"></point>
+        <point x="272" y="262"></point>
+        <point x="264" y="226"></point>
+        <point x="225" y="212"></point>
+      </polygon>
+      <circle x="95" y="100" marked="false" color="370547455" diameter="150" filled="true"></circle>
+      <circle x="48" y="82" marked="false" color="370547455" diameter="90" filled="true"></circle>
+      <polygon color="370547455" filled="true" marked="false">
+        <point x="55" y="98"></point>
+        <point x="50" y="56"></point>
+        <point x="86" y="84"></point>
+      </polygon>
+      <polygon color="370547455" filled="true" marked="false">
+        <point x="128" y="98"></point>
+        <point x="136" y="56"></point>
+        <point x="100" y="84"></point>
+      </polygon>
+      <polygon color="-191453697" filled="true" marked="false">
+        <point x="60" y="90"></point>
+        <point x="58" y="68"></point>
+        <point x="76" y="84"></point>
+      </polygon>
+      <circle x="66" y="108" marked="false" color="1858621695" diameter="20" filled="true"></circle>
+      <circle x="94" y="108" marked="false" color="1858621695" diameter="20" filled="true"></circle>
+      <circle x="74" y="112" marked="false" color="255" diameter="7" filled="true"></circle>
+      <circle x="102" y="112" marked="false" color="255" diameter="7" filled="true"></circle>
+      <polygon color="-191453697" filled="true" marked="false">
+        <point x="80" y="134"></point>
+        <point x="92" y="134"></point>
+        <point x="86" y="142"></point>
+      </polygon>
+      <polygon color="2109994495" filled="true" marked="false">
+        <point x="83" y="144"></point>
+        <point x="91" y="144"></point>
+        <point x="87" y="160"></point>
+      </polygon>
+      <circle x="80" y="156" marked="false" color="2109994495" diameter="14" filled="true"></circle>
+    </shape>
+    <shape name="gato" rotatable="false" editableColorIndex="0">
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="225" y="235"></point>
+        <point x="285" y="195"></point>
+        <point x="292" y="130"></point>
+        <point x="272" y="135"></point>
+        <point x="262" y="182"></point>
+        <point x="215" y="210"></point>
+      </polygon>
+      <circle x="62" y="125" marked="true" color="-1920102913" diameter="176" filled="true"></circle>
+      <circle x="108" y="185" marked="false" color="-84546561" diameter="84" filled="true"></circle>
+      <circle x="52" y="30" marked="true" color="-1920102913" diameter="196" filled="true"></circle>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="68" y="90"></point>
+        <point x="60" y="8"></point>
+        <point x="140" y="48"></point>
+      </polygon>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="232" y="90"></point>
+        <point x="240" y="8"></point>
+        <point x="160" y="48"></point>
+      </polygon>
+      <polygon color="-191453697" filled="true" marked="false">
+        <point x="80" y="76"></point>
+        <point x="76" y="32"></point>
+        <point x="116" y="54"></point>
+      </polygon>
+      <polygon color="-191453697" filled="true" marked="false">
+        <point x="220" y="76"></point>
+        <point x="224" y="32"></point>
+        <point x="184" y="54"></point>
+      </polygon>
+      <circle x="94" y="94" marked="false" color="255" diameter="44" filled="true"></circle>
+      <circle x="162" y="94" marked="false" color="255" diameter="44" filled="true"></circle>
+      <circle x="106" y="102" marked="false" color="-1" diameter="14" filled="true"></circle>
+      <circle x="174" y="102" marked="false" color="-1" diameter="14" filled="true"></circle>
+      <circle x="70" y="136" marked="false" color="-5197057" diameter="34" filled="true"></circle>
+      <circle x="196" y="136" marked="false" color="-5197057" diameter="34" filled="true"></circle>
+      <polygon color="-191453697" filled="true" marked="false">
+        <point x="138" y="134"></point>
+        <point x="162" y="134"></point>
+        <point x="150" y="148"></point>
+      </polygon>
+      <line endX="150" startY="148" marked="false" color="255" endY="156" startX="150"></line>
+      <line endX="136" startY="156" marked="false" color="255" endY="164" startX="150"></line>
+      <line endX="164" startY="156" marked="false" color="255" endY="164" startX="150"></line>
+      <line endX="96" startY="126" marked="false" color="255" endY="134" startX="52"></line>
+      <line endX="96" startY="146" marked="false" color="255" endY="140" startX="52"></line>
+      <line endX="204" startY="126" marked="false" color="255" endY="134" startX="248"></line>
+      <line endX="204" startY="146" marked="false" color="255" endY="140" startX="248"></line>
+    </shape>
+    <shape name="muro" rotatable="false" editableColorIndex="0">
+      <rectangle endX="300" startY="0" marked="true" color="-1920102913" endY="300" startX="0" filled="true"></rectangle>
+      <line endX="300" startY="100" marked="false" color="1009261823" endY="100" startX="0"></line>
+      <line endX="300" startY="200" marked="false" color="1009261823" endY="200" startX="0"></line>
+      <line endX="150" startY="0" marked="false" color="1009261823" endY="100" startX="150"></line>
+      <line endX="75" startY="100" marked="false" color="1009261823" endY="200" startX="75"></line>
+      <line endX="225" startY="100" marked="false" color="1009261823" endY="200" startX="225"></line>
+      <line endX="150" startY="200" marked="false" color="1009261823" endY="300" startX="150"></line>
+      <rectangle endX="300" startY="0" marked="false" color="1009261823" endY="300" startX="0" filled="false"></rectangle>
+    </shape>
+    <shape name="perro" rotatable="false" editableColorIndex="0">
+      <circle x="60" y="140" marked="true" color="-1920102913" diameter="180" filled="true"></circle>
+      <circle x="50" y="22" marked="true" color="-1920102913" diameter="200" filled="true"></circle>
+      <polygon color="1312039679" filled="true" marked="false">
+        <point x="60" y="40"></point>
+        <point x="14" y="110"></point>
+        <point x="24" y="185"></point>
+        <point x="82" y="130"></point>
+        <point x="100" y="52"></point>
+      </polygon>
+      <polygon color="1312039679" filled="true" marked="false">
+        <point x="240" y="40"></point>
+        <point x="286" y="110"></point>
+        <point x="276" y="185"></point>
+        <point x="218" y="130"></point>
+        <point x="200" y="52"></point>
+      </polygon>
+      <circle x="102" y="100" marked="false" color="-119225089" diameter="96" filled="true"></circle>
+      <circle x="128" y="104" marked="false" color="255" diameter="44" filled="true"></circle>
+      <circle x="92" y="78" marked="false" color="255" diameter="38" filled="true"></circle>
+      <circle x="170" y="78" marked="false" color="255" diameter="38" filled="true"></circle>
+      <circle x="102" y="86" marked="false" color="-1" diameter="12" filled="true"></circle>
+      <circle x="180" y="86" marked="false" color="-1" diameter="12" filled="true"></circle>
+      <circle x="62" y="128" marked="false" color="-5197057" diameter="30" filled="true"></circle>
+      <circle x="208" y="128" marked="false" color="-5197057" diameter="30" filled="true"></circle>
+      <line endX="150" startY="146" marked="false" color="255" endY="168" startX="150"></line>
+      <line endX="130" startY="168" marked="false" color="255" endY="178" startX="150"></line>
+      <line endX="170" startY="168" marked="false" color="255" endY="178" startX="150"></line>
+      <polygon color="-261520641" filled="true" marked="false">
+        <point x="139" y="172"></point>
+        <point x="161" y="172"></point>
+        <point x="158" y="204"></point>
+        <point x="142" y="204"></point>
+      </polygon>
+    </shape>
+  </turtleShapes>
+  <linkShapes>
+    <shape name="default" curviness="0.0">
+      <lines>
+        <line x="-0.2" visible="false">
+          <dash value="0.0"></dash>
+          <dash value="1.0"></dash>
+        </line>
+        <line x="0.0" visible="true">
+          <dash value="1.0"></dash>
+          <dash value="0.0"></dash>
+        </line>
+        <line x="0.2" visible="false">
+          <dash value="0.0"></dash>
+          <dash value="1.0"></dash>
+        </line>
+      </lines>
+      <indicator>
+        <shape name="link direction" rotatable="true" editableColorIndex="0">
+          <line endX="90" startY="150" marked="true" color="-1920102913" endY="180" startX="150"></line>
+          <line endX="210" startY="150" marked="true" color="-1920102913" endY="180" startX="150"></line>
+        </shape>
+      </indicator>
+    </shape>
+  </linkShapes>
+  <previewCommands>setup repeat 75 [ go ]</previewCommands>
+</model>
