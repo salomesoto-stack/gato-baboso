@@ -14,7 +14,7 @@ En una casa llena de mascotas, el gato negro **Tinto** se sube a la estufa, abre
 ## Niveles
 ### Nivel 1 — El inicio de la fuga de gas
 Nivel introductorio de poca dificultad para orientarse por las baldosas y esquivar los primeros obstáculos.
-![Nivel 1](img/nivel1.png)
+![Nivel 1](img/Nivel 1.png)
 
 ### Nivel 2 — Patrones en el pasillo
 Aumenta la presencia de mascotas móviles con patrones más constantes.
