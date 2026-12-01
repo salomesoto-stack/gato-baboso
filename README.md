@@ -30,7 +30,7 @@ El mapa y los obstáculos complican el paso hacia la estufa.
 
 ### Nivel 5 — La estufa de Tinto
 Desafío final con mayor exigencia de movimiento, tiempo y esquive.
-![Nivel 5](https://github.com/salomesoto-stack/gato-baboso/commit/fe9a48f502290d6a5aa0eb91de89ac3bd68e29eb#diff-5cd6a9575ed14470f52ea420bfd66bf042d828ccac2770ea17965e05abe0679e)
+![Nivel 5](https://github.com/salomesoto-stack/gato-baboso/blob/fe9a48f502290d6a5aa0eb91de89ac3bd68e29eb/img/Nivel%205.png)
 
 ## Creadores
 | Nombre | Código | Correo UTP | Usuario GitHub |
