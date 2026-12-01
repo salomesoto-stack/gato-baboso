@@ -14,7 +14,7 @@ En una casa llena de mascotas, el gato negro **Tinto** se sube a la estufa, abre
 ## Niveles
 ### Nivel 1 — El inicio de la fuga de gas
 Nivel introductorio de poca dificultad para orientarse por las baldosas y esquivar los primeros obstáculos.
-![Nivel 1](img/Nivel 1.png)
+![Nivel 1](https://github.com/salomesoto-stack/gato-baboso/commit/fe9a48f502290d6a5aa0eb91de89ac3bd68e29eb#diff-bd7cb31378ced8da5c84abc4acd9b17f350ae361f00f9ad39cd357cb6c00e7d4)
 
 ### Nivel 2 — Patrones en el pasillo
 Aumenta la presencia de mascotas móviles con patrones más constantes.
